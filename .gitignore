@@ -2,10 +2,14 @@
 tf-env/
 env/
 venv/
+api/venv/
 .env
 
-# Data and Models
+# Dataset
 PlantVillage/
+dataset/
+
+# Model weights — large binary files, hosted externally
 *.h5
 *.keras
 
