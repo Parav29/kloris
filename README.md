@@ -1,54 +1,160 @@
 # Kloris 🌱
 
-Kloris is a machine learning project for classifying plant diseases using a Convolutional Neural Network (CNN). The project currently classifies leaf images into three categories: **Early Blight**, **Late Blight**, and **Healthy**.
+Kloris is a machine learning project for classifying potato plant diseases using a Convolutional Neural Network (CNN). It classifies leaf images into three categories: **Early Blight**, **Late Blight**, and **Healthy**.
 
-It includes a Jupyter notebook for training the deep learning model and a fast, modern API backend built with FastAPI to serve predictions.
+The project includes a Jupyter notebook for training the model, a FastAPI backend for serving predictions, and a React frontend — all deployable to the cloud.
+
+---
 
 ## Project Structure
 
-- `training.ipynb`: The Jupyter notebook containing the dataset processing, data augmentation, CNN model architecture, and training pipeline.
-- `api/main.py`: The FastAPI server that loads the trained `.keras` model and exposes endpoints for inference.
-- `api/requirements.txt`: The Python dependencies required to run the API.
+```
+Kloris/
+├── api/                  # FastAPI backend
+│   ├── main.py           # Prediction server (loads model, exposes /predict)
+│   └── requirements.txt  # Python dependencies
+├── frontend/             # React web app
+│   └── src/home.js       # Main UI with image upload & prediction display
+├── models/               # Trained model weights (not committed to git)
+│   └── 1.keras
+├── potato-disease-classification-model-using-image-data-generator.ipynb
+│                         # Model training notebook (ImageDataGenerator)
+├── training.ipynb        # Alternate training notebook
+├── render.yaml           # Render deployment config
+└── README.md
+```
 
-## Setup & Installation
+---
 
-It is recommended to run this project in an isolated Python environment. If you are on an Apple Silicon Mac (M1/M2/M3), use Conda with Python 3.11 for native TensorFlow support.
+## Local Setup
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/Parav29/kloris.git
-   cd kloris/api
-   ```
+### Prerequisites
+- Python 3.11 (Apple Silicon Mac: use a native arm64 environment)
+- Node.js 18+
+- The trained model file (`1.keras` or `potatoes.h5`)
 
-2. **Create and activate a Conda environment**
-   ```bash
-   conda create -n kloris_env python=3.11
-   conda activate kloris_env
-   ```
+### 1. Clone the repo
+```bash
+git clone https://github.com/Parav29/kloris.git
+cd kloris
+```
 
-3. **Install Dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
+### 2. Set up the Python backend
+```bash
+cd api
+python -m venv venv
+source venv/bin/activate   # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+```
 
-## Running the API
+### 3. Place your trained model
+Put your trained `1.keras` file at `models/1.keras` (relative to the project root).
 
-Ensure your trained model is saved as `1.keras` in a `models` directory located at the root of the project.
-
-Navigate to the `api` folder and start the server using Uvicorn:
+### 4. Start the backend
 ```bash
 uvicorn main:app --reload
 ```
-The API will be available at `http://localhost:8000`. You can view the interactive API documentation at `http://localhost:8000/docs`.
+API available at `http://localhost:8000`. Docs at `http://localhost:8000/docs`.
+
+### 5. Start the frontend
+```bash
+cd frontend
+npm install
+npm run start
+```
+Frontend available at `http://localhost:3000`.
+
+---
+
+## Training the Model
+
+1. Install `split-folders`:
+   ```bash
+   pip install split-folders
+   ```
+2. Split the PlantVillage dataset:
+   ```bash
+   splitfolders --ratio 0.7 0.1 0.2 --output dataset -- ./PlantVillage
+   ```
+3. Open and run `potato-disease-classification-model-using-image-data-generator.ipynb`.
+4. The final cell saves the model to `models/1.keras` and `potatoes.h5`.
+
+---
+
+## Cloud Deployment (Render)
+
+The backend is deployed as a **Render Web Service**. The model file is not stored in the repository — it is hosted on **GitHub Releases** and downloaded automatically at server startup via the `MODEL_URL` environment variable.
+
+### Step 1 — Host the model on GitHub Releases
+
+1. Go to your GitHub repo → **Releases** → **Draft a new release**
+2. Tag it `v1.0`, title it `Trained Model`
+3. Drag and drop `potatoes.h5` into the assets section
+4. Click **Publish release**
+5. Right-click the uploaded file → **Copy link address**  
+   It will look like:
+   ```
+   https://github.com/Parav29/kloris/releases/download/v1.0/potatoes.h5
+   ```
+
+### Step 2 — Deploy to Render
+
+1. Go to [render.com](https://render.com) → **New Web Service**
+2. Connect your GitHub repo (`Parav29/kloris`)
+3. Configure:
+
+   | Setting | Value |
+   |---|---|
+   | Root Directory | `api` |
+   | Runtime | Python 3 |
+   | Build Command | `pip install -r requirements.txt` |
+   | Start Command | `uvicorn main:app --host 0.0.0.0 --port $PORT` |
+   | Plan | Free |
+
+4. Under **Environment Variables**, add:
+   - **Key:** `MODEL_URL`
+   - **Value:** *(your GitHub Releases URL from Step 1)*
+
+5. Click **Create Web Service**
+
+Render will build the service, download the model on first startup, and give you a live URL like:
+```
+https://kloris-api.onrender.com
+```
+
+### Step 3 — Connect the frontend
+
+Update `frontend/.env` with your live Render URL:
+```
+REACT_APP_API_URL=https://kloris-api.onrender.com/predict
+```
+
+> ⚠️ **Note:** On Render's free plan, the service sleeps after 15 minutes of inactivity. The first request after sleeping may take ~30 seconds (cold start). This is normal.
+
+---
 
 ## API Endpoints
 
-### 1. Health Check (`/ping`)
-- **Method**: `GET`
-- **Description**: Returns a simple message to verify the server is running.
+### `GET /ping`
+Health check — returns `"Hello, I am alive"` if the server is running.
 
-### 2. Predict Disease (`/predict`)
-- **Method**: `POST`
-- **Body Format**: `multipart/form-data`
-- **Parameter**: `file` (Upload an image of a leaf)
-- **Response**: Returns a JSON object with the predicted disease `class` and the `confidence` score (between 0.0 and 1.0).
+### `POST /predict`
+Upload a leaf image and receive a disease prediction.
+
+- **Body**: `multipart/form-data` with a field named `file`
+- **Response**:
+  ```json
+  {
+    "class": "Early Blight",
+    "confidence": 0.9823
+  }
+  ```
+
+---
+
+## Dataset
+
+[PlantVillage Dataset](https://www.kaggle.com/arjuntejaswi/plant-village) — potato leaf images across 3 classes:
+- `Potato___Early_blight`
+- `Potato___Late_blight`
+- `Potato___healthy`

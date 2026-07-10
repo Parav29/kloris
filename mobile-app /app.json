@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Kloris",
+    "slug": "kloris-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#be6a77"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Kloris needs access to your photo library so you can select a leaf image to classify.",
+        "NSCameraUsageDescription": "Kloris needs access to your camera so you can take a photo of a leaf to classify."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#be6a77"
+      },
+      "permissions": [
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Kloris needs access to your photo library so you can select a leaf image to classify.",
+          "cameraPermission": "Kloris needs access to your camera so you can take a photo of a leaf to classify."
+        }
+      ]
+    ]
+  }
+}
